@@ -10,12 +10,18 @@ from .views import (
     TermViewSet,
 )
 
+from .routine_views import ClassSessionViewSet, RoutineMetaView
+
 router = DefaultRouter()
 router.register("terms", TermViewSet, basename="term")
 router.register("courses", CourseViewSet, basename="course")
 router.register("offerings", OfferingViewSet, basename="offering")
 router.register("enrollments", EnrollmentViewSet, basename="enrollment")
 router.register("exams", ExamViewSet, basename="exam")
+router.register("routine", ClassSessionViewSet, basename="routine")
 router.register("results", ResultViewSet, basename="result")
 
-urlpatterns = [path("", include(router.urls))]
+urlpatterns = [
+    path("routine/slots/", RoutineMetaView.as_view()),
+    path("", include(router.urls)),
+]

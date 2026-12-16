@@ -48,6 +48,7 @@ class OfferingSerializer(serializers.ModelSerializer):
         source="course.credit", max_digits=3, decimal_places=1, read_only=True
     )
     department_name = serializers.CharField(source="course.department.name", read_only=True)
+    semester = serializers.IntegerField(source="course.semester_level", read_only=True)
     term_name = serializers.CharField(source="term.name", read_only=True)
     registration_open = serializers.BooleanField(source="term.registration_open", read_only=True)
     faculty_name = serializers.SerializerMethodField()
@@ -67,6 +68,7 @@ class OfferingSerializer(serializers.ModelSerializer):
             "course_title",
             "credit",
             "department_name",
+            "semester",
             "term",
             "term_name",
             "registration_open",

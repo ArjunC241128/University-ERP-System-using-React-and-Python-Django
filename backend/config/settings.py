@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "academics",
     "finance",
     "dashboard",
+    "campus",
 ]
 
 MIDDLEWARE = [
@@ -126,7 +127,7 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ),
-    "DEFAULT_THROTTLE_RATES": {"login": "20/min", "register": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {"login": "20/min", "register": "10/hour", "contact": "5/hour"},
 }
 
 SIMPLE_JWT = {

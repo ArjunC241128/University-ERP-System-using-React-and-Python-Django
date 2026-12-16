@@ -132,3 +132,21 @@ class Result(models.Model):
 
     def __str__(self):
         return f"{self.enrollment} = {self.marks}"
+
+
+class ClassSession(models.Model):
+    """One weekly class meeting: a section of a course on a day, in a period (see routine.py)."""
+
+    offering = models.ForeignKey(CourseOffering, on_delete=models.CASCADE, related_name="sessions")
+    day = models.CharField(max_length=3)
+    period = models.PositiveSmallIntegerField()
+    room = models.CharField(max_length=30, blank=True)
+
+    class Meta:
+        ordering = ["offering__term_id", "day", "period"]
+        constraints = [
+            models.UniqueConstraint(fields=["offering", "day", "period"], name="unique_session_slot")
+        ]
+
+    def __str__(self):
+        return f"{self.offering} {self.day} P{self.period}"

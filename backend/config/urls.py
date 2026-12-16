@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/", include("academics.urls")),
     path("api/", include("finance.urls")),
     path("api/", include("dashboard.urls")),
+    path("api/", include("campus.urls")),
 ]
 
 # Serve uploaded profile pictures during development.
