@@ -48,7 +48,7 @@ function StudentDashboard({ d }) {
         <div className="xl:col-span-2">
           <LineCard title="GPA by term" subtitle="Your term GPA over time" data={d.gpa_trend} xKey="term" series={[{ key: "gpa", name: "GPA", color: SERIES[0] }]} yDomain={[0, 4]} format={(v) => Number(v).toFixed(2)} />
         </div>
-        <DonutCard title="Fee status" subtitle="Paid versus outstanding" data={fees} format={fmtBDT} centerFormat={(v) => `৳${fmtCompact(v)}`} centerLabel="Total billed" />
+        <DonutCard title="Fee status" subtitle="Paid versus outstanding" data={fees} format={fmtBDT} centerFormat={(v) => `Tk ${fmtCompact(v)}`} centerLabel="Total billed" />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <BarCard title="Grade distribution" subtitle="Letter grades across your published results" data={d.grade_distribution} xKey="grade" series={[{ key: "count", name: "Courses", color: SERIES[0] }]} />
@@ -119,7 +119,7 @@ function AdminDashboard({ d }) {
         <div className="xl:col-span-2">
           <LineCard area title="Fee collection" subtitle="Online and counter payments, last 7 days" data={d.fee_collection_7d} xKey="date" series={[{ key: "amount", name: "Collected", color: SERIES[0] }]} format={fmtBDT} />
         </div>
-        <DonutCard title="Fee status" subtitle="All invoices by outcome" data={d.fee_status} format={fmtBDT} centerFormat={(v) => `৳${fmtCompact(v)}`} centerLabel="Total billed" />
+        <DonutCard title="Fee status" subtitle="All invoices by outcome" data={d.fee_status} format={fmtBDT} centerFormat={(v) => `Tk ${fmtCompact(v)}`} centerLabel="Total billed" />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <BarCard title="Students by department" subtitle="Active students" data={d.students_by_department} xKey="department" series={[{ key: "students", name: "Students", color: SERIES[0] }]} />

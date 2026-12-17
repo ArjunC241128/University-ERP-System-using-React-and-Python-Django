@@ -3,7 +3,7 @@
  * so every screen shares the same layout, type scale and behaviour.
  */
 import { useState } from "react";
-import { Ban, CheckCircle2, Eye, EyeOff, FilePlus2, HandCoins, Wallet } from "lucide-react";
+import { Ban, CheckCircle2, Eye, EyeOff, FilePlus2, HandCoins, ReceiptText, Wallet } from "lucide-react";
 import api, { errorMessage, fieldErrors } from "../../api/axios";
 import ResourcePage from "../../components/ResourcePage";
 import { Alert, Avatar, Badge, Button, Field, Modal, RoleBadge, StatusBadge, inputClass } from "../../components/ui";
@@ -546,11 +546,62 @@ export const paymentColumns = (admin) => [
   { key: "paid_at", label: "Date", nowrap: true, render: (r) => fmtDate(r.paid_at || r.created_at) },
   ...(admin ? [{ key: "student_name", label: "Student", render: (r) => (<div className="leading-tight"><p className="font-semibold">{r.student_name}</p><p className="text-slate-500">{r.student_id}</p></div>) }] : []),
   { key: "invoice_title", label: "For", render: (r) => (<div className="leading-tight"><p>{r.invoice_title}</p><p className="text-slate-500">{r.invoice_no}</p></div>) },
-  { key: "method_label", label: "Method" },
+  { key: "method_label", label: "Paid via", render: (r) => (r.channel_label ? `${r.channel_label}` : r.method_label) },
   { key: "tran_id", label: "Transaction", render: (r) => <span className="font-mono text-sm text-slate-600">{r.tran_id}</span> },
   { key: "amount", label: "Amount", align: "right", render: (r) => fmtBDT(r.amount) },
   { key: "status", label: "Status", render: (r) => <Badge tone={PAY_TONE[r.status]}>{r.status[0].toUpperCase() + r.status.slice(1)}</Badge> },
 ];
+
+function PaymentDetailsButton({ row }) {
+  const [open, setOpen] = useState(false);
+  const item = (label, value) => (
+    <div>
+      <dt className="text-sm font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words text-base text-slate-900">{value || "—"}</dd>
+    </div>
+  );
+  return (
+    <>
+      <button title="View payment details" aria-label="View payment details" onClick={() => setOpen(true)} className="rounded-lg p-2 text-slate-600 hover:bg-blue-50 hover:text-blue-700">
+        <ReceiptText size={20} />
+      </button>
+      {open && (
+        <Modal title="Payment details" onClose={() => setOpen(false)} wide>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-3xl font-bold text-slate-900">{fmtBDT(row.amount)}</p>
+            <Badge tone={PAY_TONE[row.status]}>{row.status[0].toUpperCase() + row.status.slice(1)}</Badge>
+          </div>
+          <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            {item("Student", `${row.student_name} (${row.student_id})`)}
+            {item("Invoice", `${row.invoice_no} · ${row.invoice_title}`)}
+            {item("Paid via", row.channel_label || row.method_label)}
+            {item("Gateway", row.provider)}
+            {item("Transaction ID", row.tran_id)}
+            {item("Gateway reference", row.bank_tran_id)}
+            {item("Wallet number", row.wallet_number)}
+            {item("Started", fmtDate(row.created_at))}
+            {item("Paid on", row.paid_at ? fmtDate(row.paid_at) : "")}
+          </dl>
+          {(row.payer_name || row.address) && (
+            <>
+              <h3 className="mb-4 mt-8 border-t border-slate-200 pt-6 text-xl font-semibold text-slate-900">Billing information submitted</h3>
+              <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                {item("Name", row.payer_name)}
+                {item("Email", row.payer_email)}
+                {item("Mobile", row.payer_phone)}
+                {item("Country", row.country)}
+                {item("Address", row.address)}
+                {item("City", row.city)}
+                {item("State / division", row.state)}
+                {item("Postcode", row.postcode)}
+              </dl>
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  );
+}
 
 export function PaymentsPage() {
   return (
@@ -563,7 +614,8 @@ export function PaymentsPage() {
       canEdit={false}
       canDelete={false}
       searchPlaceholder="Search by transaction, student or invoice…"
-      filters={[{ name: "status", label: "All statuses", options: [{ value: "success", label: "Success" }, { value: "pending", label: "Pending" }, { value: "failed", label: "Failed" }, { value: "cancelled", label: "Cancelled" }] }, { name: "method", label: "All methods", options: [{ value: "sslcommerz", label: "SSLCommerz" }, { value: "cash", label: "Cash" }, { value: "bank", label: "Bank" }] }]}
+      filters={[{ name: "status", label: "All statuses", options: [{ value: "success", label: "Success" }, { value: "pending", label: "Pending" }, { value: "failed", label: "Failed" }, { value: "cancelled", label: "Cancelled" }] }, { name: "channel", label: "All wallets", options: [{ value: "bkash", label: "bKash" }, { value: "nagad", label: "Nagad" }, { value: "rocket", label: "Rocket" }, { value: "card", label: "Card / net banking" }] }, { name: "method", label: "All methods", options: [{ value: "online", label: "Online" }, { value: "sslcommerz", label: "SSLCommerz" }, { value: "cash", label: "Cash" }, { value: "bank", label: "Bank" }] }]}
+      rowActions={(row) => <PaymentDetailsButton row={row} />}
       columns={paymentColumns(true)}
     />
   );

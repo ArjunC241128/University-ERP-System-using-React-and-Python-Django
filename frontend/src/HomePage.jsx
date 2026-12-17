@@ -142,7 +142,7 @@ const MOCK = {
 };
 
 /** Fetch public data; silently fall back to mock data if the API is down. */
-function usePublicData(endpoint, fallback) {
+function usePublicData(endpoint, fallback, map) {
   const [data, setData] = useState(fallback);
   const [loading, setLoading] = useState(true);
 
@@ -151,7 +151,8 @@ function usePublicData(endpoint, fallback) {
     api
       .get(endpoint)
       .then((res) => {
-        if (!cancelled && Array.isArray(res.data) && res.data.length) setData(res.data);
+        const rows = Array.isArray(res.data) ? res.data : res.data?.results;
+        if (!cancelled && Array.isArray(rows) && (map || rows.length)) setData(map ? rows.map(map) : rows);
       })
       .catch(() => {
         /* keep fallback */
@@ -164,6 +165,13 @@ function usePublicData(endpoint, fallback) {
 
   return { data, loading };
 }
+
+const toNotice = (n) => ({
+  id: n.id, title: n.title, summary: n.body, date: n.publish_date,
+  category: n.category_label, urgent: n.is_new,
+});
+const toEvent = (e) => ({ id: e.id, title: e.title, date: e.date, type: e.category_label });
+const today = () => new Date().toISOString().slice(0, 10);
 
 const formatDate = (iso) =>
   new Date(iso).toLocaleDateString("en-GB", {
@@ -220,6 +228,9 @@ const categoryStyles = {
   Examination: "bg-red-100 text-red-800",
   Scholarship: "bg-emerald-100 text-emerald-800",
   "Class Notice": "bg-amber-100 text-amber-800",
+  General: "bg-slate-100 text-slate-800",
+  Holiday: "bg-amber-100 text-amber-800",
+  Event: "bg-violet-100 text-violet-800",
 };
 
 /* ------------------------------------------------------------------ */
@@ -435,7 +446,7 @@ const quickServices = [
   { title: "Examination Results", desc: "View grades, GPA and CGPA.", icon: Award },
   { title: "Tuition Fees", desc: "Pay fees and see payment history.", icon: CreditCard },
   { title: "Class Routine", desc: "Daily and weekly class schedule.", icon: Clock },
-  { title: "Notices", desc: "Stay updated with announcements.", icon: Bell },
+  { title: "Notices", desc: "Stay updated with announcements.", icon: Bell, href: "/notices" },
 ];
 
 function QuickAccess() {
@@ -448,10 +459,10 @@ function QuickAccess() {
           subtitle="Sign in to open any of these services from your personal dashboard."
         />
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {quickServices.map(({ title, desc, icon: Icon }) => (
+          {quickServices.map(({ title, desc, icon: Icon, href }) => (
             <a
               key={title}
-              href="/login/student"
+              href={href || "/login/student"}
               className="group rounded-2xl border border-slate-200 bg-white p-8 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg"
             >
               <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-blue-100 text-blue-700 transition group-hover:bg-blue-700 group-hover:text-white">
@@ -475,7 +486,7 @@ function QuickAccess() {
 /* ------------------------------------------------------------------ */
 
 function NoticeBoard() {
-  const { data: notices } = usePublicData("/public/notices/", MOCK.notices);
+  const { data: notices } = usePublicData("/public/notices/?page_size=5", MOCK.notices, toNotice);
 
   return (
     <section id="notices" className="bg-white py-20 lg:py-24">
@@ -500,6 +511,9 @@ function NoticeBoard() {
           </a>
         </div>
 
+        {notices.length === 0 && (
+          <p className="rounded-2xl border border-slate-200 bg-slate-50 p-10 text-center text-xl text-slate-600">No announcements at the moment.</p>
+        )}
         <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white shadow-sm">
           {notices.map((n) => (
             <article
@@ -544,10 +558,12 @@ const calendarTypeStyles = {
   Registration: "bg-blue-100 text-blue-800",
   Semester: "bg-emerald-100 text-emerald-800",
   Holiday: "bg-amber-100 text-amber-800",
+  Event: "bg-violet-100 text-violet-800",
 };
 
 function AcademicCalendar() {
-  const { data: items } = usePublicData("/public/calendar/", MOCK.calendar);
+  const { data: all } = usePublicData(`/public/calendar/?from=${today()}`, MOCK.calendar, toEvent);
+  const items = all.slice(0, 6);
 
   return (
     <section id="calendar" className="bg-slate-50 py-20 lg:py-24">
@@ -567,6 +583,7 @@ function AcademicCalendar() {
         </div>
 
         <ul className="space-y-5 lg:col-span-2">
+          {items.length === 0 && <li className="rounded-2xl border border-slate-200 bg-white p-8 text-xl text-slate-600">No upcoming events. Open the full calendar for past dates.</li>}
           {items.map((it) => {
             const { day, month } = dayMonth(it.date);
             return (
@@ -690,7 +707,7 @@ function Footer() {
   const heading = "mb-5 text-xl font-semibold text-white";
 
   return (
-    <footer id="contact" className="bg-slate-900 pt-20 text-slate-300">
+    <footer id="footer" className="bg-slate-900 pt-20 text-slate-300">
       <Container>
         <div className="grid gap-12 pb-16 md:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -724,7 +741,8 @@ function Footer() {
                 ["Student Login", "/login/student"],
                 ["Faculty Login", "/login/faculty"],
                 ["Admin Login", "/login/admin"],
-                ["Notices", "#notices"],
+                ["Notices", "/notices"],
+                ["Academic Calendar", "/calendar"],
               ].map(
                 ([t, href]) => (
                   <li key={t}>
@@ -787,9 +805,80 @@ function Footer() {
   );
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Contact form                                                        */
+/* ------------------------------------------------------------------ */
+
+function ContactSection() {
+  const blank = { name: "", email: "", phone: "", subject: "", message: "", website: "" };
+  const [f, setF] = useState(blank);
+  const [state, setState] = useState({ busy: false, ok: "", error: "", fields: {} });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const input = (k) =>
+    `mt-2 w-full rounded-lg border px-4 py-3 text-lg text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200 ${
+      state.fields[k] ? "border-red-500" : "border-slate-300"
+    }`;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setState({ busy: true, ok: "", error: "", fields: {} });
+    try {
+      const { data } = await api.post("/public/contact/", f);
+      setF(blank);
+      setState({ busy: false, ok: data.detail, error: "", fields: {} });
+    } catch (err) {
+      const d = err.response?.data;
+      if (err.response?.status === 429) setState({ busy: false, ok: "", error: "Too many messages. Please try again later.", fields: {} });
+      else if (d && typeof d === "object")
+        setState({ busy: false, ok: "", error: "Please correct the highlighted fields.", fields: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, [].concat(v)[0]])) });
+      else setState({ busy: false, ok: "", error: "Could not send your message. Please try again.", fields: {} });
+    }
+  };
+
+  const Err = ({ k }) => (state.fields[k] ? <p className="mt-1 text-base text-red-600">{state.fields[k]}</p> : null);
+  const label = "block text-lg font-semibold text-slate-800";
+
+  return (
+    <section id="contact" className="bg-white py-20 lg:py-24">
+      <Container className="grid gap-14 lg:grid-cols-5">
+        <div className="lg:col-span-2">
+          <SectionHeading eyebrow="Contact Us" title="We would love to hear from you" subtitle="Questions about admission, fees, results or your account? Send us a message and the university office will reply." />
+          <ul className="space-y-5 text-xl text-slate-700">
+            <li className="flex gap-3"><MapPin size={26} className="mt-1 shrink-0 text-blue-700" /> Chattogram, Bangladesh</li>
+            <li className="flex gap-3"><Phone size={26} className="mt-1 shrink-0 text-blue-700" /> +880 1234-567890</li>
+            <li className="flex gap-3"><Mail size={26} className="mt-1 shrink-0 text-blue-700" /> info@uni-erp.edu.bd</li>
+          </ul>
+        </div>
+
+        <form onSubmit={submit} noValidate className="space-y-6 rounded-2xl border border-slate-200 bg-slate-50 p-8 shadow-sm lg:col-span-3">
+          {state.ok && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-lg text-emerald-800">{state.ok}</p>}
+          {state.error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-5 py-4 text-lg text-red-700">{state.error}</p>}
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div><label htmlFor="c-name" className={label}>Full name *</label><input id="c-name" className={input("name")} value={f.name} onChange={set("name")} maxLength={100} /><Err k="name" /></div>
+            <div><label htmlFor="c-email" className={label}>Email *</label><input id="c-email" type="email" className={input("email")} value={f.email} onChange={set("email")} /><Err k="email" /></div>
+            <div><label htmlFor="c-phone" className={label}>Phone</label><input id="c-phone" className={input("phone")} value={f.phone} onChange={set("phone")} maxLength={20} /><Err k="phone" /></div>
+            <div><label htmlFor="c-subject" className={label}>Subject *</label><input id="c-subject" className={input("subject")} value={f.subject} onChange={set("subject")} maxLength={150} /><Err k="subject" /></div>
+          </div>
+          <div><label htmlFor="c-msg" className={label}>Message *</label><textarea id="c-msg" rows={5} className={input("message")} value={f.message} onChange={set("message")} maxLength={3000} /><Err k="message" /></div>
+          {/* honeypot: hidden from people, bots fill it in */}
+          <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
+            <label>Website<input tabIndex={-1} autoComplete="off" value={f.website} onChange={set("website")} /></label>
+          </div>
+          <button type="submit" disabled={state.busy} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-800 disabled:bg-blue-300">
+            {state.busy ? "Sending…" : "Send message"} <ArrowRight size={22} />
+          </button>
+        </form>
+      </Container>
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* 11. Page                                                            */
 /* ------------------------------------------------------------------ */
+
+export { api, toNotice, toEvent };
 
 export default function HomePage() {
   return (
@@ -803,6 +892,7 @@ export default function HomePage() {
         <AcademicCalendar />
         <Stats />
         <Events />
+        <ContactSection />
       </main>
       <Footer />
     </div>

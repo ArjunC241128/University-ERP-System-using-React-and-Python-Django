@@ -111,7 +111,7 @@ export default function ProfilePage() {
   }
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const details = Object.entries(profile?.details || {}).filter(([k, v]) => LABELS[k] && v !== null && v !== "");
+  const details = Object.keys(LABELS).filter((k) => profile?.details && k in profile.details).map((k) => [k, profile.details[k]]);
 
   return (
     <div>
@@ -150,12 +150,12 @@ export default function ProfilePage() {
           </Card>
 
           {details.length > 0 && (
-            <Card title={shown.role === "student" ? "Academic details" : "Employment details"}>
+            <Card title={shown.role === "student" ? "Academic details" : "Employment details"} subtitle="Maintained by the administration office. Contact them if anything is wrong.">
               <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
                 {details.map(([k, v]) => (
                   <div key={k}>
                     <dt className="text-sm font-semibold uppercase tracking-wide text-slate-500">{LABELS[k]}</dt>
-                    <dd className="mt-1 text-base text-slate-900">{/date/.test(k) ? fmtDate(v) : v}</dd>
+                    <dd className={`mt-1 text-base ${v === null || v === "" ? "text-slate-400" : "text-slate-900"}`}>{v === null || v === "" ? "Not set" : /date/.test(k) ? fmtDate(v) : k === "current_semester" ? `Semester ${v}` : v}</dd>
                   </div>
                 ))}
               </dl>

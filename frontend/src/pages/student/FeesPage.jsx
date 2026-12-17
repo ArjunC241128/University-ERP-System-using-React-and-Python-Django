@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { CreditCard, Receipt, ShieldCheck, Wallet } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { CreditCard, Receipt, ShieldCheck } from "lucide-react";
 import api, { errorMessage } from "../../api/axios";
-import { Alert, Badge, Button, Card, EmptyState, PageHeader, Spinner, StatCard } from "../../components/ui";
+import { Alert, Badge, Card, EmptyState, PageHeader, Spinner } from "../../components/ui";
+import { CHANNELS } from "../../components/PayChannels";
 import ResourcePage from "../../components/ResourcePage";
 import { paymentColumns } from "../admin/AdminPages";
 import { fmtBDT, fmtDate } from "../../lib/format";
@@ -15,50 +16,40 @@ const BANNERS = {
 
 export default function FeesPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const outcome = params.get("payment");
   const tran = params.get("tran_id");
   const [invoices, setInvoices] = useState(null);
-  const [paying, setPaying] = useState(null);
+  const [gateway, setGateway] = useState(null);
   const [error, setError] = useState("");
-  const [tick, setTick] = useState(0);
-
-  const load = useCallback(async () => {
-    try {
-      const { data } = await api.get("/invoices/", { params: { page_size: 100 } });
-      setInvoices(Array.isArray(data) ? data : data.results);
-    } catch (e) {
-      setError(errorMessage(e));
-      setInvoices([]);
-    }
-  }, []);
 
   useEffect(() => {
-    load();
-    setTick((t) => t + 1);
-  }, [load, outcome]);
+    Promise.all([api.get("/invoices/", { params: { page_size: 100 } }), api.get("/invoices/gateway/")])
+      .then(([i, g]) => {
+        setInvoices(Array.isArray(i.data) ? i.data : i.data.results);
+        setGateway(g.data);
+      })
+      .catch((e) => {
+        setError(errorMessage(e));
+        setInvoices([]);
+      });
+  }, [outcome]);
 
-  async function payOnline(inv) {
-    setPaying(inv.id);
-    setError("");
-    try {
-      const { data } = await api.post(`/invoices/${inv.id}/pay/`);
-      window.location.assign(data.gateway_url);
-    } catch (e) {
-      setError(errorMessage(e, "Could not start the payment."));
-      setPaying(null);
-    }
-  }
+  const unpaid = useMemo(
+    () => (invoices || []).filter((i) => i.status === "unpaid").sort((a, b) => String(a.due_date).localeCompare(String(b.due_date))),
+    [invoices]
+  );
 
   if (invoices === null) return <Spinner />;
 
-  const unpaid = invoices.filter((i) => i.status === "unpaid");
   const due = unpaid.reduce((s, i) => s + Number(i.amount), 0);
-  const paid = invoices.filter((i) => i.status === "paid").reduce((s, i) => s + Number(i.amount), 0);
+  const next = unpaid[0];
   const banner = BANNERS[outcome];
+  const goPay = (invoice, channel) => navigate(`/student/fees/pay/${invoice.id}${channel ? `?channel=${channel}` : ""}`);
 
   return (
     <div>
-      <PageHeader title="Fees & Payments" subtitle="Pay tuition and other charges online by card, mobile banking or net banking." />
+      <PageHeader title="Fees & Payments" subtitle="Pay tuition and other charges online with bKash, Nagad, Rocket or card." />
       {banner && (
         <div className="mb-6">
           <Alert type={banner[0]} onClose={() => setParams({}, { replace: true })}>
@@ -68,15 +59,48 @@ export default function FeesPage() {
       )}
       {error && <div className="mb-6"><Alert type="error" onClose={() => setError("")}>{error}</Alert></div>}
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <StatCard label="Outstanding" value={fmtBDT(due)} icon={Wallet} tone={due ? "amber" : "green"} hint={`${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"}`} />
-        <StatCard label="Paid to date" value={fmtBDT(paid)} icon={Receipt} tone="green" />
-      </div>
+      {/* Account summary */}
+      <section className={`rounded-2xl p-6 text-white lg:p-8 ${due > 0 ? "bg-gradient-to-br from-blue-950 to-blue-700" : "bg-gradient-to-br from-emerald-800 to-emerald-600"}`}>
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-widest text-white/80">Student account summary</p>
+            <h2 className="mt-2 text-3xl font-bold">{due > 0 ? "Outstanding balance" : "All payments cleared"}</h2>
+            <p className="mt-2 text-lg text-white/85">
+              {due > 0
+                ? `${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"}. Next due ${fmtDate(next.due_date)}.`
+                : "Congratulations! You have no outstanding dues."}
+            </p>
+          </div>
+          <div className="text-left sm:text-right">
+            <p className="text-sm font-semibold uppercase tracking-widest text-white/80">Total payable amount</p>
+            <p className="mt-2 text-4xl font-bold tabular-nums">{fmtBDT(due)}</p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-6">
+          <p className="flex items-center gap-2 text-base text-white/85">
+            <ShieldCheck size={20} /> Secure online payment{gateway?.test_mode ? " (test mode, no real money)" : ""}
+          </p>
+          {next && gateway && (
+            <div className="flex flex-wrap gap-3">
+              <button onClick={() => goPay(next)} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-base font-semibold text-blue-900 hover:bg-blue-50">
+                <CreditCard size={20} /> Pay online
+              </button>
+              {["bkash", "nagad"].map((c) => (
+                <button key={c} onClick={() => goPay(next, c)} style={{ backgroundColor: CHANNELS[c].color }} className="rounded-lg px-5 py-3 text-base font-semibold text-white hover:opacity-90">
+                  Pay with {CHANNELS[c].label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {unpaid.length > 1 && <p className="mt-4 text-base text-white/80">These buttons pay the earliest invoice ({next.invoice_no}). Use the table below to pay a different one.</p>}
+      </section>
 
       <div className="mt-6">
-        <Card title="Invoices" subtitle="Payments are processed securely by SSLCommerz" flush>
+        <Card title="Invoices" subtitle="Every charge issued to you" flush>
           {invoices.length === 0 ? (
-            <EmptyState icon={Receipt} title="No invoices yet" text="Fee invoices issued to you will appear here." />
+            <EmptyState icon={Receipt} title="No fee invoices yet" text="The accounts office issues invoices each term. When one is issued to you it appears here with a Pay online button." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-base">
@@ -86,14 +110,16 @@ export default function FeesPage() {
                 <tbody className="divide-y divide-slate-200">
                   {invoices.map((i) => (
                     <tr key={i.id}>
-                      <td className="px-6 py-4 font-semibold">{i.invoice_no}</td>
+                      <td className="whitespace-nowrap px-6 py-4 font-semibold">{i.invoice_no}</td>
                       <td className="px-6 py-4">{i.title}{i.term_name && <span className="block text-slate-500">{i.term_name}</span>}</td>
                       <td className="whitespace-nowrap px-6 py-4">{fmtDate(i.due_date)}</td>
-                      <td className="px-6 py-4 text-right font-semibold tabular-nums">{fmtBDT(i.amount)}</td>
+                      <td className="whitespace-nowrap px-6 py-4 text-right font-semibold tabular-nums">{fmtBDT(i.amount)}</td>
                       <td className="px-6 py-4">{i.is_overdue ? <Badge tone="danger">Overdue</Badge> : <Badge tone={i.status === "paid" ? "success" : i.status === "unpaid" ? "warning" : "neutral"}>{i.status[0].toUpperCase() + i.status.slice(1)}</Badge>}</td>
                       <td className="px-6 py-4 text-right">
                         {i.status === "unpaid" ? (
-                          <Button className="px-4 py-2" loading={paying === i.id} onClick={() => payOnline(i)}><CreditCard size={18} /> Pay online</Button>
+                          <Link to={`/student/fees/pay/${i.id}`} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-base font-semibold text-white hover:bg-blue-800">
+                            <CreditCard size={18} /> Pay online
+                          </Link>
                         ) : i.status === "paid" ? <span className="text-slate-500">{fmtDate(i.paid_at)}</span> : "—"}
                       </td>
                     </tr>
@@ -103,10 +129,9 @@ export default function FeesPage() {
             </div>
           )}
         </Card>
-        <p className="mt-3 flex items-center gap-2 text-base text-slate-500"><ShieldCheck size={20} /> You are redirected to SSLCommerz to pay. We never see or store your card details.</p>
       </div>
 
-      <div className="mt-10" key={tick}>
+      <div className="mt-10" key={outcome || "x"}>
         <ResourcePage title="Payment history" subtitle="Every payment made against your invoices." endpoint="/payments/" itemName="payment" canCreate={false} canEdit={false} canDelete={false} searchable={false} columns={paymentColumns(false)} pageSize={5} />
       </div>
     </div>

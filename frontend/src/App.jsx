@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import HomePage from "./HomePage"; // Phase 1
+import { NoticesPage, CalendarPage } from "./PublicPages";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./components/DashboardLayout";
@@ -7,10 +8,14 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import DashboardHome from "./pages/DashboardHome";
 import ProfilePage from "./pages/ProfilePage";
+import MyRoutinePage from "./pages/shared/MyRoutinePage";
+import RoutineBuilderPage from "./pages/admin/RoutineBuilderPage";
+import { NoticesAdminPage, CalendarAdminPage, ContactInboxPage } from "./pages/admin/CampusPages";
 import ExamsPage from "./pages/shared/ExamsPage";
 import CourseRegistrationPage from "./pages/student/CourseRegistrationPage";
 import ResultsPage from "./pages/student/ResultsPage";
 import FeesPage from "./pages/student/FeesPage";
+import PayInvoicePage from "./pages/student/PayInvoicePage";
 import MyCoursesPage from "./pages/faculty/MyCoursesPage";
 import ResultEntryPage from "./pages/faculty/ResultEntryPage";
 import PayslipsPage from "./pages/faculty/PayslipsPage";
@@ -42,6 +47,8 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/notices" element={<NoticesPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/login" element={<Navigate to="/login/student" replace />} />
           <Route path="/login/:role" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -50,8 +57,10 @@ export default function App() {
             <Route index element={<DashboardHome />} />
             <Route path="registration" element={<CourseRegistrationPage />} />
             <Route path="results" element={<ResultsPage />} />
+            <Route path="routine" element={<MyRoutinePage />} />
             <Route path="exams" element={<ExamsPage />} />
             <Route path="fees" element={<FeesPage />} />
+            <Route path="fees/pay/:id" element={<PayInvoicePage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
 
@@ -59,6 +68,7 @@ export default function App() {
             <Route index element={<DashboardHome />} />
             <Route path="courses" element={<MyCoursesPage />} />
             <Route path="results" element={<ResultEntryPage />} />
+            <Route path="routine" element={<MyRoutinePage />} />
             <Route path="exams" element={<ExamsPage />} />
             <Route path="payslips" element={<PayslipsPage />} />
             <Route path="profile" element={<ProfilePage />} />
@@ -74,6 +84,10 @@ export default function App() {
             <Route path="courses" element={<CoursesPage />} />
             <Route path="offerings" element={<OfferingsPage />} />
             <Route path="registrations" element={<RegistrationsPage />} />
+            <Route path="routine" element={<RoutineBuilderPage />} />
+            <Route path="notices" element={<NoticesAdminPage />} />
+            <Route path="calendar" element={<CalendarAdminPage />} />
+            <Route path="messages" element={<ContactInboxPage />} />
             <Route path="exams" element={<ExamsAdminPage />} />
             <Route path="results" element={<ResultsAdminPage />} />
             <Route path="invoices" element={<InvoicesPage />} />

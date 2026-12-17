@@ -17,7 +17,7 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const [departments, setDepartments] = useState([]);
   const [form, setForm] = useState({
-    role: "student", username: "", first_name: "", last_name: "", email: "", phone: "", department: "", password: "", confirm: "",
+    role: "student", username: "", first_name: "", last_name: "", email: "", phone: "", department: "", current_semester: "1", batch: "", password: "", confirm: "",
   });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
@@ -42,8 +42,13 @@ export default function RegisterPage() {
     setErrors({});
     setSaving(true);
     try {
-      const { confirm, department, ...rest } = form;
-      const { data } = await api.post("/auth/register/", { ...rest, department: department || null });
+      const { confirm, department, current_semester, batch, ...rest } = form;
+      const body = { ...rest, department: department || null };
+      if (form.role === "student") {
+        body.current_semester = Number(current_semester);
+        if (batch) body.batch = Number(batch);
+      }
+      const { data } = await api.post("/auth/register/", body);
       navigate(`/login/${form.role}`, { replace: true, state: { notice: data.detail } });
     } catch (err) {
       const fe = fieldErrors(err);
@@ -92,6 +97,20 @@ export default function RegisterPage() {
               ))}
             </select>
           </Field>
+          {form.role === "student" && (
+            <>
+              <Field id="r-sem" label="Current semester" required error={errors.current_semester}>
+                <select id="r-sem" className={inputClass} value={form.current_semester} onChange={set("current_semester")}>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>Semester {n}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field id="r-batch" label="Batch" error={errors.batch} hint="Optional, for example 24.">
+                <input id="r-batch" type="number" min="1" className={inputClass} value={form.batch} onChange={set("batch")} />
+              </Field>
+            </>
+          )}
           <Field id="r-email" label="Email" error={errors.email}>
             <input id="r-email" type="email" className={inputClass} value={form.email} onChange={set("email")} autoComplete="email" />
           </Field>
