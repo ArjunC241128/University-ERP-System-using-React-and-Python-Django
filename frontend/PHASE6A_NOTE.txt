@@ -1,0 +1,2 @@
+vercel.json makes refreshing /notices, /calendar and dashboard pages work on Vercel.
+On Vercel set the environment variable VITE_API_URL = https://YOUR-BACKEND.onrender.com/api
