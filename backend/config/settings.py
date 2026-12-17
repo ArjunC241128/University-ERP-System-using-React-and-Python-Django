@@ -107,6 +107,7 @@ if os.environ.get("DATABASE_URL"):
             "HOST": _u.hostname,
             "PORT": _u.port or 5432,
             "CONN_MAX_AGE": 60,
+            "OPTIONS": {"sslmode": "require"},
         }
     }
 elif os.environ.get("DB_NAME"):
